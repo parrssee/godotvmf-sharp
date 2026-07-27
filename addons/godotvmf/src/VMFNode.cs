@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
@@ -82,8 +83,10 @@ public partial class VMFNode : Node3D
     public async void ReimportGeometry()
     {
         VMFConfig.LoadConfig();
-        ReadVmf();
-        VMFResourceManager.ImportMaterials(VmfStructure!, IsRuntime);
+        await Task.Run(ReadVmf);
+        var structure = VmfStructure!;
+        bool isRuntime = IsRuntime;
+        await Task.Run(() => VMFResourceManager.ImportMaterials(structure, isRuntime));
         await VMFResourceManager.ForResourceImport();
         ImportGeometry();
     }
@@ -268,31 +271,49 @@ public partial class VMFNode : Node3D
         enode.SetOwner(_owner);
     }
 
-    public void ReimportEntities()
+    public async void ReimportEntities()
     {
-        ReadVmf();
-        ImportEntities();
+        await Task.Run(ReadVmf);
+        await ImportEntities();
     }
 
-    public void ImportEntities()
+    /// <summary>
+    /// Instantiation is tree-free and parallelized; setup touches the tree, so it runs on the main thread.
+    /// </summary>
+    public async Task ImportEntities()
     {
         ResetEntitiesNode();
         if (VmfStructure == null) return;
 
+        // Resolve scenes up front so no two threads load the same path at once.
+        var sceneCache = new Dictionary<string, PackedScene?>();
         foreach (var ent in VmfStructure.Entities)
+            sceneCache.TryAdd(ent.Classname, GetEntityScene(ent.Classname));
+
+        var entities = VmfStructure.Entities;
+        var instances = new Node?[entities.Count];
+
+        await Task.Run(() => Parallel.For(0, entities.Count, i =>
         {
+            var ent = entities[i];
             ent.Data["vmf"] = Vmf;
 
-            var tscn = GetEntityScene(ent.Classname);
-            if (tscn == null) continue;
+            if (!sceneCache.TryGetValue(ent.Classname, out var tscn) || tscn == null) return;
 
             var node = tscn.Instantiate(PackedScene.GenEditState.MainInherited);
-
             if (node is VMFEntityNode entityNode)
             {
                 entityNode.IsRuntime = IsRuntime;
                 entityNode.Reference = ent;
             }
+            instances[i] = node;
+        }));
+
+        for (int i = 0; i < entities.Count; i++)
+        {
+            var node = instances[i];
+            if (node == null) continue;
+            var ent = entities[i];
 
             PushEntityToGroup(ent.Classname, node);
             SetEditableInstance(node, true);
@@ -315,13 +336,18 @@ public partial class VMFNode : Node3D
 
         ClearStructure();
         ClearSceneGroups();
-        ReadVmf();
+        await Task.Run(ReadVmf);
 
-        VMFResourceManager.ImportMaterials(VmfStructure!, IsRuntime);
-        VMFResourceManager.ImportModels(VmfStructure!);
+        var structure = VmfStructure!;
+        bool isRuntime = IsRuntime;
+        await Task.Run(() =>
+        {
+            VMFResourceManager.ImportMaterials(structure, isRuntime);
+            VMFResourceManager.ImportModels(structure);
+        });
         await VMFResourceManager.ForResourceImport();
 
         ImportGeometry();
-        ImportEntities();
+        await ImportEntities();
     }
 }
