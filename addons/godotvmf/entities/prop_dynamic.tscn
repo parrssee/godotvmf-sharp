@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://c0m8s5k7hqf3n"]
+
+[ext_resource type="Script" path="res://addons/godotvmf/entities/prop_dynamic.cs" id="1_dynprp"]
+
+[node name="PropDynamic" type="Node3D"]
+script = ExtResource("1_dynprp")

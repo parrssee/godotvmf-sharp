@@ -234,6 +234,27 @@ public class MDLReader
         }
     }
 
+    public class MDLAttachment
+    {
+        public long Address;
+        public int NameOffset;
+        public int Flags;
+        public int LocalBone;
+        public Transform3D Local;
+        public string Name = "";
+
+        public static MDLAttachment Read(FileAccess file)
+        {
+            var r = new MDLAttachment { Address = (long)file.GetPosition() };
+            r.NameOffset = ByteReader.ReadSignedInt(file);
+            r.Flags = ByteReader.ReadSignedInt(file);
+            r.LocalBone = ByteReader.ReadSignedInt(file);
+            r.Local = ByteReader.ReadTransform3D(file);
+            for (int i = 0; i < 8; i++) ByteReader.ReadSignedInt(file); // unused
+            return r;
+        }
+    }
+
     public class MDLModel
     {
         public long Address;
@@ -245,6 +266,7 @@ public class MDLReader
         public int NumAttachments, AttachmentIndex;
         public int NumEyeballs, EyeballIndex;
         public List<MDLMesh> Meshes = new();
+        public List<MDLAttachment> Attachments = new();
 
         public static MDLModel Read(FileAccess file)
         {
@@ -360,7 +382,12 @@ public class MDLReader
             bp.Name = ByteReader.ReadString(_file, bp.Address + bp.NameIndex);
             bp.Models = ByteReader.ReadArray(_file, bp.Address, bp.ModelIndex, bp.NumModels, MDLModel.Read);
             foreach (var model in bp.Models)
+            {
                 model.Meshes = ByteReader.ReadArray(_file, model.Address, model.MeshOffset, model.NumMeshes, MDLMesh.Read);
+                model.Attachments = ByteReader.ReadArray(_file, model.Address, model.AttachmentIndex, model.NumAttachments, MDLAttachment.Read);
+                foreach (var att in model.Attachments)
+                    att.Name = ByteReader.ReadString(_file, att.Address + att.NameOffset);
+            }
         }
     }
 

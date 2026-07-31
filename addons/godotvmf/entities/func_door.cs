@@ -68,6 +68,15 @@ public partial class func_door : VMFEntityNode
             GetNode<CollisionShape3D>("body/collision").Shape = GetEntityShape();
         else
             GetNode("body/collision").QueueFree();
+
+        // GetNodeOrNull: subclasses like func_button reuse this scene without an "area" node.
+        var area = GetNodeOrNull<Area3D>("area");
+        if (area == null) return;
+
+        if (HasFlag(FLAG_TOUCH_OPENS))
+            area.GetNode<CollisionShape3D>("collision").Shape = GetEntityShape();
+        else
+            area.QueueFree();
     }
 
     public override async void EntityReady()
@@ -78,12 +87,54 @@ public partial class func_door : VMFEntityNode
         int spawnpos = Entity.GetInt("spawnpos");
         IsOpen = spawnpos == 1;
 
+        var touchArea = GetNodeOrNull<Area3D>("area");
+        if (HasFlag(FLAG_TOUCH_OPENS) && touchArea != null)
+            touchArea.BodyEntered += OnAreaBodyEntered;
+
         // NOTE: Wait for proper reparenting;
         await ToSignal(GetTree().CreateTimer(0.001), SceneTreeTimer.SignalName.Timeout);
         CallDeferred(GodotObject.MethodName.Call, "MoveDoorDeferred", (float)spawnpos, true);
 
         OpenSound = GameBridge.PrecacheSound(this, Entity.GetString("noise1"));
         CloseSound = GameBridge.PrecacheSound(this, Entity.GetString("startclosesound"));
+    }
+
+    // Mirrors CBaseDoor::DoorTouch: player-only, ignores non-touch-opens doors, bails on locked.
+    private void OnAreaBodyEntered(Node3D body)
+    {
+        if (!(Aliases.TryGetValue("!player", out var player) && player == body)) return;
+        if (IsLocked)
+        {
+            TriggerOutput("OnLockedUse");
+            return;
+        }
+        Open();
+        ScheduleAutoClose();
+    }
+
+    // CBaseDoor auto-returns "wait" seconds after opening (wait == -1 disables it) — without this,
+    // a touch-only door with no other way to close (e.g. a momentary floor-button panel with no
+    // FLAG_USE_OPENS/FLAG_TOGGLE) opens once on touch and gets stuck open forever.
+    private async void ScheduleAutoClose()
+    {
+        float wait = Entity.GetFloat("wait", 3f);
+        if (wait < 0f) return;
+        await ToSignal(GetTree().CreateTimer(wait), SceneTreeTimer.SignalName.Timeout);
+        Close();
+    }
+
+    public void _interact(Node player)
+    {
+        if (!HasFlag(FLAG_USE_OPENS)) return;
+        if (!HasFlag(FLAG_TOGGLE) && IsOpen) return;
+
+        if (IsLocked)
+        {
+            TriggerOutput("OnLockedUse");
+            return;
+        }
+
+        Toggle();
     }
 
     private void MoveDoorDeferred(float targetValue, bool instant) => _ = MoveDoor(targetValue, instant);

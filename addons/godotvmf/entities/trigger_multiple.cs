@@ -6,6 +6,10 @@ namespace GodotVMF;
 public partial class trigger_multiple : VMFEntityNode
 {
     protected const int FLAG_CLIENTS = 1;
+    protected const int FLAG_NPCS = 2;
+    protected const int FLAG_PUSHABLES = 4;
+    protected const int FLAG_PHYSICS = 8;
+    protected const int FLAG_ALLOW_ALL = 0x40;
 
     public filter_entity? GetFilterEntity() => GetTarget(Entity.GetString("filtername")) as filter_entity;
 
@@ -21,26 +25,30 @@ public partial class trigger_multiple : VMFEntityNode
         area.BodyExited += OnBodyExited;
     }
 
+    // A configured filter is authoritative on its own (existing maps rely on filter-only gating
+    // with spawnflags left at 0) — the activator-type spawnflag gate only applies when no filter
+    // is set, mirroring CBaseTrigger::PassesTriggerFilters for the flags-only case.
+    protected bool PassesTriggerFilters(Node3D body)
+    {
+        var filter = GetFilterEntity();
+        if (filter != null) return filter.IsPassed(body);
+
+        bool isClient = Aliases.TryGetValue("!player", out var player) && player == body;
+        return HasFlag(FLAG_ALLOW_ALL)
+            || (HasFlag(FLAG_CLIENTS) && isClient)
+            || (HasFlag(FLAG_PHYSICS) && body is RigidBody3D);
+    }
+
     private void OnBodyEntered(Node3D body)
     {
-        bool isClientPassed = HasFlag(FLAG_CLIENTS) && Aliases.TryGetValue("!player", out var player) && player == body;
-        var filter = GetFilterEntity();
-        bool isFilterPassed = filter != null && filter.IsPassed(body);
-
-        if (isClientPassed || isFilterPassed)
-        {
-            TriggerOutput("OnTrigger");
-            TriggerOutput("OnStartTouch");
-        }
+        if (!PassesTriggerFilters(body)) return;
+        TriggerOutput("OnTrigger");
+        TriggerOutput("OnStartTouch");
     }
 
     private void OnBodyExited(Node3D body)
     {
-        bool isClientPassed = HasFlag(FLAG_CLIENTS) && Aliases.TryGetValue("!player", out var player) && player == body;
-        var filter = GetFilterEntity();
-        bool isFilterPassed = filter != null && filter.IsPassed(body);
-
-        if (isClientPassed || isFilterPassed)
-            TriggerOutput("OnEndTouch");
+        if (!PassesTriggerFilters(body)) return;
+        TriggerOutput("OnEndTouch");
     }
 }

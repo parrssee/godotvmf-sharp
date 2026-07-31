@@ -19,6 +19,10 @@ public class MDLCombiner
     private readonly PHYReader _phy;
     private readonly Godot.Collections.Dictionary _options;
 
+    // (bodyPartIndex, modelIndex) -> ArrayMesh surface indices contributed by that bodygroup submodel.
+    private readonly Dictionary<string, List<int>> _bodygroupSurfaces = new();
+    private readonly Dictionary<int, int> _bodygroupCounts = new();
+
     private bool IsStaticBody => (_mdl.Header != null) && ((_mdl.Header.Flags & (int)MDLReader.MDLFlag.StaticProp) != 0);
 
     private float Scale => _options.TryGetValue("use_global_scale", out var useGlobal) && useGlobal.AsBool()
@@ -38,6 +42,7 @@ public class MDLCombiner
         SetupSkeleton();
         GenerateLods();
         GenerateCollision();
+        GenerateAttachments();
         CreateOccluder();
         AssignMaterials();
     }
@@ -51,15 +56,27 @@ public class MDLCombiner
             bodyPartIndex++;
         }
 
+        StoreBodygroupMetadata();
+
         ArrayMesh.LightmapUnwrap(Transform3D.Identity, VMFConfig.Models.LightmapTexelSize);
         MeshInstance.Name = "mesh";
         MeshInstance.GIMode = (GeometryInstance3D.GIModeEnum)
             (_options.TryGetValue("gi_mode", out var gim) ? gim.AsInt32() : (int)GeometryInstance3D.GIModeEnum.Dynamic);
         MeshInstance.Mesh = ArrayMesh;
+        MeshInstance.SetMeta("mdl_mass", _mdl.Header?.Mass ?? 0f);
+    }
+
+    private void StoreBodygroupMetadata()
+    {
+        foreach (var kv in _bodygroupSurfaces)
+            MeshInstance.SetMeta("bodygroup_surfaces_" + kv.Key, new GodotArray(kv.Value.Select(i => Variant.From(i)).ToArray()));
+        foreach (var kv in _bodygroupCounts)
+            MeshInstance.SetMeta("bodygroup_count_" + kv.Key, kv.Value);
     }
 
     private void ProcessBodyPart(VTXReader.VTXBodyPart bp, int bpIdx)
     {
+        _bodygroupCounts[bpIdx] = bp.Models.Count;
         int modelIdx = 0;
         foreach (var model in bp.Models) { ProcessModel(model, bpIdx, modelIdx); modelIdx++; }
     }
@@ -113,7 +130,13 @@ public class MDLCombiner
                 _st.AddIndex(idx);
             }
 
+            int surfaceIdx = ArrayMesh.GetSurfaceCount();
             _st.Commit(ArrayMesh);
+
+            string bgKey = bpIdx + "_" + modelIdx;
+            if (!_bodygroupSurfaces.TryGetValue(bgKey, out var surfaceList))
+                _bodygroupSurfaces[bgKey] = surfaceList = new List<int>();
+            surfaceList.Add(surfaceIdx);
         }
     }
 
@@ -206,6 +229,32 @@ public class MDLCombiner
                 staticBody.AddChild(collision);
                 collision.Owner = MeshInstance;
             }
+        }
+    }
+
+    // mstudioattachment_t sockets (muzzle flash, eject port, sight, etc) — real content parents
+    // these off a bone via a bone-space transform, mirroring the BoneAttachment3D idiom already
+    // used for physics collision above.
+    private void GenerateAttachments()
+    {
+        if (Engine.GetVersionInfo()["minor"].AsInt32() < 4) return;
+        if (IsStaticBody) return;
+
+        foreach (var bp in _mdl.BodyParts)
+        foreach (var model in bp.Models)
+        foreach (var att in model.Attachments)
+        {
+            var boneAttach = new BoneAttachment3D
+            {
+                Name = "attach_" + att.Name,
+                BoneIdx = Math.Max(0, att.LocalBone),
+            };
+            _skeleton.AddChild(boneAttach);
+            boneAttach.Owner = MeshInstance;
+
+            var socket = new Node3D { Name = att.Name, Transform = att.Local };
+            boneAttach.AddChild(socket);
+            socket.Owner = MeshInstance;
         }
     }
 
@@ -370,6 +419,38 @@ public class MDLCombiner
                 meshInstance.Mesh!.SurfaceSetMaterial(i, mat);
             else
                 meshInstance.SetSurfaceOverrideMaterial(i, mat);
+        }
+    }
+
+    private static readonly StandardMaterial3D HiddenSurfaceMaterial = new()
+    {
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        AlbedoColor = new Color(0, 0, 0, 0),
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+    };
+
+    /// <summary>
+    /// Selects one submodel of a bodygroup by material-hiding its siblings (ArrayMesh surfaces
+    /// can't be individually hidden); re-showing a submodel drops any skin override applied to it.
+    /// </summary>
+    public static void SetBodygroup(Node instance, int bodyPartIndex, int modelIndex)
+    {
+        if (instance is not MeshInstance3D meshInstance) return;
+        string countKey = "bodygroup_count_" + bodyPartIndex;
+        if (!meshInstance.HasMeta(countKey)) return;
+        int count = meshInstance.GetMeta(countKey).AsInt32();
+
+        for (int m = 0; m < count; m++)
+        {
+            string surfKey = "bodygroup_surfaces_" + bodyPartIndex + "_" + m;
+            if (!meshInstance.HasMeta(surfKey)) continue;
+
+            bool visible = m == modelIndex;
+            foreach (var surfVariant in meshInstance.GetMeta(surfKey).AsGodotArray())
+            {
+                int surfaceIdx = surfVariant.AsInt32();
+                meshInstance.SetSurfaceOverrideMaterial(surfaceIdx, visible ? null : HiddenSurfaceMaterial);
+            }
         }
     }
 }
