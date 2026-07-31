@@ -56,6 +56,10 @@ public partial class func_door : VMFEntityNode
     protected string CloseSound = "";
     private Tween? _currentTween;
 
+    /// <summary>
+    /// Sets up the door mesh, solid collision and touch-open area. Uses GetNodeOrNull for the
+    /// area node since func_button reuses this scene without one.
+    /// </summary>
     public override void EntitySetup(VMFEntity entity)
     {
         var mesh = GetMesh();
@@ -69,7 +73,6 @@ public partial class func_door : VMFEntityNode
         else
             GetNode("body/collision").QueueFree();
 
-        // GetNodeOrNull: subclasses like func_button reuse this scene without an "area" node.
         var area = GetNodeOrNull<Area3D>("area");
         if (area == null) return;
 
@@ -99,7 +102,9 @@ public partial class func_door : VMFEntityNode
         CloseSound = GameBridge.PrecacheSound(this, Entity.GetString("startclosesound"));
     }
 
-    // Mirrors CBaseDoor::DoorTouch: player-only, ignores non-touch-opens doors, bails on locked.
+    /// <summary>
+    /// Mirrors CBaseDoor::DoorTouch: player only, bails on locked.
+    /// </summary>
     private void OnAreaBodyEntered(Node3D body)
     {
         if (!(Aliases.TryGetValue("!player", out var player) && player == body)) return;
@@ -112,9 +117,10 @@ public partial class func_door : VMFEntityNode
         ScheduleAutoClose();
     }
 
-    // CBaseDoor auto-returns "wait" seconds after opening (wait == -1 disables it) — without this,
-    // a touch-only door with no other way to close (e.g. a momentary floor-button panel with no
-    // FLAG_USE_OPENS/FLAG_TOGGLE) opens once on touch and gets stuck open forever.
+    /// <summary>
+    /// Auto-returns the door "wait" seconds after opening, wait -1 disables it. Needed for a
+    /// touch-only door with no other close path, such as a momentary floor button panel.
+    /// </summary>
     private async void ScheduleAutoClose()
     {
         float wait = Entity.GetFloat("wait", 3f);

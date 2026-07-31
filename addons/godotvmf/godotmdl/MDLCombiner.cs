@@ -232,9 +232,10 @@ public class MDLCombiner
         }
     }
 
-    // mstudioattachment_t sockets (muzzle flash, eject port, sight, etc) — real content parents
-    // these off a bone via a bone-space transform, mirroring the BoneAttachment3D idiom already
-    // used for physics collision above.
+    /// <summary>
+    /// Builds mstudioattachment_t sockets (muzzle flash, eject port, sight, etc), parented off a
+    /// bone via a bone-space transform, mirroring the BoneAttachment3D idiom used for collision.
+    /// </summary>
     private void GenerateAttachments()
     {
         if (Engine.GetVersionInfo()["minor"].AsInt32() < 4) return;

@@ -8,8 +8,10 @@ public partial class prop_dynamic : prop_studio
     private const int FLAG_NO_VPHYSICS = 128;
     private const int FLAG_DISABLE_COLLISION = 256;
 
-    // CDynamicProp is always a persistent node (never merged like prop_static) with
-    // VPhysicsInitStatic collision only — never a simulated rigid body (props.cpp:1874-2028).
+    /// <summary>
+    /// CDynamicProp is always a persistent node, never merged like prop_static, and only ever
+    /// gets static collision, never a simulated rigid body (props.cpp:1874-2028).
+    /// </summary>
     public override void EntitySetup(VMFEntity entity)
     {
         base.EntitySetup(entity);

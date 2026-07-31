@@ -47,7 +47,9 @@ public partial class func_door_rotating : VMFEntityNode
         Toggle();
     }
 
-    // Mirrors CBaseDoor::DoorTouch: player-only, ignores non-touch-opens doors, bails on locked.
+    /// <summary>
+    /// Mirrors CBaseDoor::DoorTouch: player only, bails on locked.
+    /// </summary>
     private void OnAreaBodyEntered(Node3D body)
     {
         if (!(Aliases.TryGetValue("!player", out var player) && player == body)) return;
@@ -60,8 +62,10 @@ public partial class func_door_rotating : VMFEntityNode
         ScheduleAutoClose();
     }
 
-    // CBaseDoor auto-returns "wait" seconds after opening (wait == -1 disables it) — without this,
-    // a touch-only door with no other way to close opens once on touch and gets stuck open forever.
+    /// <summary>
+    /// Auto-returns the door "wait" seconds after opening, wait -1 disables it. Needed for a
+    /// touch-only door with no other close path.
+    /// </summary>
     private async void ScheduleAutoClose()
     {
         float wait = Entity.GetFloat("wait", 3f);

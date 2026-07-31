@@ -202,8 +202,11 @@ public class VMTTransformer
         _ => BaseMaterial3D.BlendModeEnum.Mix,
     };
 
-    // $detailscale is a pure UV-scale multiplier on the detail texcoord (default 4.0), not a
-    // pixel-shader value; Godot's detail layer reads UV2 by default, so this maps to uv2_scale.
+    /// <summary>
+    /// Maps to a UV scale multiplier on the detail layer's texcoord, Source default 4.0. Sibling
+    /// keys detailblendfactor, envmapcontrast, envmapsaturation and normalmapalphaenvmapmask have
+    /// no BaseMaterial3D equivalent and stay unimplemented without a custom shader.
+    /// </summary>
     private static void Detailscale(Material material, Variant value)
     {
         if (material is not BaseMaterial3D bm) return;
@@ -241,11 +244,6 @@ public class VMTTransformer
         // enable PBR reflections via metallic. $envmaptint (if present) scales this down.
         if (material is BaseMaterial3D bm) bm.Metallic = 1.0f;
     }
-
-    // Recognized-but-unimplemented: $envmapcontrast/$envmapsaturation lerp the cubemap sample
-    // toward color-squared/greyscale, $normalmapalphaenvmapmask masks it by normal-map alpha, and
-    // $detailblendfactor scales the detail blend amount — none have a BaseMaterial3D hook, only a
-    // custom shader could replicate them (see VMTShaderBasedMaterial/WorldVertexTransitionMaterial).
 
     // Matches the 3-number bracketed vector syntax (e.g. "[ .2 .2 .2 ]") that VDFParser leaves as a
     // raw string, since its UvRegex only matches the 4-number+scale UV-transform syntax.

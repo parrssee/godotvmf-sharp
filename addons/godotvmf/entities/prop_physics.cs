@@ -12,10 +12,12 @@ public partial class prop_physics : prop_studio
 
     private float MassScale => Entity.TryGetValue("massscale", out var v) && v.AsSingle() > 0f ? v.AsSingle() : 1.0f;
 
-    // CPhysicsProp::CreateVPhysics produces exactly one IPhysicsObject: a single rigid body whose
-    // collision is the compound of every convex piece in the model's .phy (props.cpp:2549) — unlike
-    // a ragdoll, never one body per solid. Reuses the func_physbox.cs RigidBody3D idiom, but moves
-    // the model's already-generated collision into it instead of rebuilding collision from scratch.
+    /// <summary>
+    /// CPhysicsProp::CreateVPhysics produces one IPhysicsObject: a single rigid body compounding
+    /// every convex piece of the model's .phy, never one body per solid like a ragdoll
+    /// (props.cpp:2549). Reuses the func_physbox.cs RigidBody3D idiom, moving the model's
+    /// already-generated collision into it instead of rebuilding it.
+    /// </summary>
     public override void EntitySetup(VMFEntity entity)
     {
         base.EntitySetup(entity);

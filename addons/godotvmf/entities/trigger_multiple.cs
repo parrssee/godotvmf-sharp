@@ -25,9 +25,11 @@ public partial class trigger_multiple : VMFEntityNode
         area.BodyExited += OnBodyExited;
     }
 
-    // A configured filter is authoritative on its own (existing maps rely on filter-only gating
-    // with spawnflags left at 0) — the activator-type spawnflag gate only applies when no filter
-    // is set, mirroring CBaseTrigger::PassesTriggerFilters for the flags-only case.
+    /// <summary>
+    /// A configured filter is authoritative on its own, since existing maps rely on filter-only
+    /// gating with spawnflags left at 0. The activator-type gate only applies when no filter is
+    /// set, mirroring CBaseTrigger::PassesTriggerFilters for the flags-only case.
+    /// </summary>
     protected bool PassesTriggerFilters(Node3D body)
     {
         var filter = GetFilterEntity();
