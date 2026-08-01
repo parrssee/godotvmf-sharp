@@ -11,6 +11,7 @@ public partial class prop_studio : VMFEntityNode
         System.IO.Path.GetFileName(Entity.TryGetValue("model", out var m) ? m.AsString() : "prop_static"));
     public float ModelScale => Entity.TryGetValue("modelscale", out var s) ? s.AsSingle() : 1.0f;
     public int Skin => Entity.TryGetValue("skin", out var sk) ? sk.AsInt32() : 0;
+    public int Body => Entity.TryGetValue("body", out var b) ? b.AsInt32() : 0;
 
     public override void EntitySetup(VMFEntity entity)
     {
@@ -42,6 +43,7 @@ public partial class prop_studio : VMFEntityNode
         instance.Name = "model";
         ((Node3D)instance).Scale *= ModelScale;
         MDLCombiner.ApplySkin(instance, Skin);
+        MDLCombiner.SetBodygroup(instance, Body);
         AddChild(instance);
         ModelInstance?.SetOwner(GetOwner<Node>());
     }

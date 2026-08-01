@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://lcase1a2b3c4d"]
+
+[ext_resource type="Script" path="res://addons/godotvmf/entities/logic_case.cs" id="1_lc001"]
+
+[node name="LogicCase" type="Node3D"]
+script = ExtResource("1_lc001")
