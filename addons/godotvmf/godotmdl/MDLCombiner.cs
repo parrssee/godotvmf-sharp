@@ -71,7 +71,11 @@ public class MDLCombiner
         foreach (var kv in _bodygroupSurfaces)
             MeshInstance.SetMeta("bodygroup_surfaces_" + kv.Key, new GodotArray(kv.Value.Select(i => Variant.From(i)).ToArray()));
         foreach (var kv in _bodygroupCounts)
+        {
             MeshInstance.SetMeta("bodygroup_count_" + kv.Key, kv.Value);
+            int bpBase = kv.Key < _mdl.BodyParts.Count ? _mdl.BodyParts[kv.Key].Base : 1;
+            MeshInstance.SetMeta("bodygroup_base_" + kv.Key, bpBase);
+        }
     }
 
     private void ProcessBodyPart(VTXReader.VTXBodyPart bp, int bpIdx)
@@ -241,6 +245,8 @@ public class MDLCombiner
         if (Engine.GetVersionInfo()["minor"].AsInt32() < 4) return;
         if (IsStaticBody) return;
 
+        float scale = Scale;
+
         foreach (var bp in _mdl.BodyParts)
         foreach (var model in bp.Models)
         foreach (var att in model.Attachments)
@@ -253,7 +259,7 @@ public class MDLCombiner
             _skeleton.AddChild(boneAttach);
             boneAttach.Owner = MeshInstance;
 
-            var socket = new Node3D { Name = att.Name, Transform = att.Local };
+            var socket = new Node3D { Name = att.Name, Transform = att.Local.Scaled(Vector3.One * scale) };
             boneAttach.AddChild(socket);
             socket.Owner = MeshInstance;
         }
@@ -408,6 +414,8 @@ public class MDLCombiner
         string metaKey = "skin_" + skinId;
         if (!meshInstance.HasMeta(metaKey)) return;
 
+        meshInstance.SetMeta("current_skin_id", skinId);
+
         var materials = meshInstance.GetMeta(metaKey).AsGodotArray();
         int surfaceCount = meshInstance.Mesh?.GetSurfaceCount() ?? 0;
 
@@ -432,7 +440,11 @@ public class MDLCombiner
 
     /// <summary>
     /// Selects one submodel of a bodygroup by material-hiding its siblings (ArrayMesh surfaces
-    /// can't be individually hidden); re-showing a submodel drops any skin override applied to it.
+    /// can't be individually hidden). Un-hidden surfaces restore whichever skin is currently
+    /// applied (via ApplySkin's tracked "current_skin_id"), so a non-default skin survives a
+    /// bodygroup switch. The reverse direction — calling ApplySkin while a bodygroup surface is
+    /// currently hidden — is not reconciled; it will re-show that surface, since ApplySkin has no
+    /// notion of which surfaces a bodygroup switch hid.
     /// </summary>
     public static void SetBodygroup(Node instance, int bodyPartIndex, int modelIndex)
     {
@@ -440,6 +452,11 @@ public class MDLCombiner
         string countKey = "bodygroup_count_" + bodyPartIndex;
         if (!meshInstance.HasMeta(countKey)) return;
         int count = meshInstance.GetMeta(countKey).AsInt32();
+
+        int skinId = meshInstance.HasMeta("current_skin_id") ? meshInstance.GetMeta("current_skin_id").AsInt32() : 0;
+        GodotArray? skinMaterials = skinId != 0 && meshInstance.HasMeta("skin_" + skinId)
+            ? meshInstance.GetMeta("skin_" + skinId).AsGodotArray()
+            : null;
 
         for (int m = 0; m < count; m++)
         {
@@ -450,8 +467,43 @@ public class MDLCombiner
             foreach (var surfVariant in meshInstance.GetMeta(surfKey).AsGodotArray())
             {
                 int surfaceIdx = surfVariant.AsInt32();
-                meshInstance.SetSurfaceOverrideMaterial(surfaceIdx, visible ? null : HiddenSurfaceMaterial);
+                if (!visible)
+                {
+                    meshInstance.SetSurfaceOverrideMaterial(surfaceIdx, HiddenSurfaceMaterial);
+                    continue;
+                }
+
+                // skinId 0's materials are baked directly onto the ArrayMesh at import (see
+                // AssignMaterials' ApplySkin(..., directly: true) call), so clearing the override
+                // is correct for it; only non-default skins need their override restored here.
+                Material? restoreMat = skinMaterials != null && surfaceIdx < skinMaterials.Count
+                    ? skinMaterials[surfaceIdx].As<Material>()
+                    : null;
+                meshInstance.SetSurfaceOverrideMaterial(surfaceIdx, restoreMat);
             }
+        }
+    }
+
+    /// <summary>
+    /// Selects a submodel per bodypart from a single packed integer, matching Source's "body"
+    /// keyvalue encoding: each bodypart's compile-time base multiplier (mstudiobodyparts_t::base)
+    /// determines its place value within the combined integer.
+    /// </summary>
+    public static void SetBodygroup(Node instance, int combinedBody)
+    {
+        if (instance is not MeshInstance3D meshInstance) return;
+
+        int bpIdx = 0;
+        while (meshInstance.HasMeta("bodygroup_count_" + bpIdx))
+        {
+            int count = meshInstance.GetMeta("bodygroup_count_" + bpIdx).AsInt32();
+            int bpBase = meshInstance.HasMeta("bodygroup_base_" + bpIdx) ? meshInstance.GetMeta("bodygroup_base_" + bpIdx).AsInt32() : 1;
+            if (count > 0 && bpBase > 0)
+            {
+                int modelIndex = (combinedBody / bpBase) % count;
+                SetBodygroup(instance, bpIdx, modelIndex);
+            }
+            bpIdx++;
         }
     }
 }
