@@ -1,6 +1,17 @@
+This repository ("godotvmf-sharp") is a derivative work based on GodotVMF
+(https://github.com/H2xDev/GodotVMF), originally written in GDScript by Radik Khamatdinov
+(H2xDev). It began as a full line-for-line C# port of that addon's plugin/importer core and
+entity scripts, and also bundles the entity catalogs from H2xDev/GodotVMF-Entities and
+H2xDev/GodotVMF-Project-Template (both by the same original author), so the addon works
+against a Hammer-built map out of the box.
+
+Since that initial port, this fork is maintained and by parrssee. The port tracks upstream
+GodotVMF release-for-release changes as well. It remains under the same MIT license as the original project.
+
 MIT License
 
 Copyright (c) 2024 Radik Khamatdinov
+Copyright (c) 2026 parrssee
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
