@@ -23,7 +23,7 @@ public partial class filter_multi : filter_entity
             if (filter == null) continue;
 
             filtersCount++;
-            if (filter.IsPassed(node) == isOr)
+            if (filter.IsPassed(node))
                 passedCount++;
         }
 

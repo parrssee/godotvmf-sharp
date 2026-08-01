@@ -11,3 +11,7 @@ script = ExtResource("1_x6hum")
 skeleton = NodePath("../..")
 
 [node name="collision" type="CollisionShape3D" parent="body"]
+
+[node name="area" type="Area3D" parent="."]
+
+[node name="collision" type="CollisionShape3D" parent="area"]

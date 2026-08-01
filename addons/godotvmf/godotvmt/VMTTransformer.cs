@@ -39,6 +39,7 @@ public class VMTTransformer
             { "nextpass",               Nextpass },
             { "detail",                 Detail },
             { "detailblendmode",        Detailblendmode },
+            { "detailscale",            Detailscale },
             { "surfaceprop",            Surfaceprop },
             { "basetexturetransform",   Basetexturetransform },
             { "basetexturetransform2",  Basetexturetransform2 },
@@ -200,6 +201,18 @@ public class VMTTransformer
         1 or 5 or 6 => BaseMaterial3D.BlendModeEnum.Add, // ADDITIVE variants
         _ => BaseMaterial3D.BlendModeEnum.Mix,
     };
+
+    /// <summary>
+    /// Maps to a UV scale multiplier on the detail layer's texcoord, Source default 4.0. Sibling
+    /// keys detailblendfactor, envmapcontrast, envmapsaturation and normalmapalphaenvmapmask have
+    /// no BaseMaterial3D equivalent and stay unimplemented without a custom shader.
+    /// </summary>
+    private static void Detailscale(Material material, Variant value)
+    {
+        if (material is not BaseMaterial3D bm) return;
+        float scale = value.AsSingle();
+        bm.Set("uv2_scale", new Vector3(scale, scale, 1f));
+    }
 
     private static void Surfaceprop(Material material, Variant value)
         => material.SetMeta("surfaceprop", value);
