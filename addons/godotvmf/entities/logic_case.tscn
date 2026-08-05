@@ -1,4 +1,4 @@
-[gd_scene load_steps=2 format=3 uid="uid://lcase1a2b3c4d"]
+[gd_scene format=3 uid="uid://dlg17wgj6ollt"]
 
 [ext_resource type="Script" path="res://addons/godotvmf/entities/logic_case.cs" id="1_lc001"]
 

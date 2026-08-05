@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://bqp4t8x2m6vwn"]
+
+[ext_resource type="Script" path="res://addons/godotvmf/entities/prop_door_rotating.cs" id="1_pdr7k"]
+
+[node name="PropDoorRotating" type="Node3D"]
+script = ExtResource("1_pdr7k")

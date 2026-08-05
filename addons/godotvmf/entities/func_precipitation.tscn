@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3 uid="uid://c8n3wj0v6qr1a"]
+
+[ext_resource type="Script" path="res://addons/godotvmf/entities/func_precipitation.cs" id="1_fp001"]
+
+[node name="FuncPrecipitation" type="Node3D"]
+script = ExtResource("1_fp001")
+
+[node name="particles" type="GPUParticles3D" parent="."]
