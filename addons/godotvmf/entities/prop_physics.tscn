@@ -1,6 +1,0 @@
-[gd_scene load_steps=2 format=3 uid="uid://dqx8n3rphysprp"]
-
-[ext_resource type="Script" path="res://addons/godotvmf/entities/prop_physics.cs" id="1_physprp"]
-
-[node name="PropPhysics" type="Node3D"]
-script = ExtResource("1_physprp")
