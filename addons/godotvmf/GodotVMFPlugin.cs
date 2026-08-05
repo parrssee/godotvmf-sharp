@@ -34,7 +34,7 @@ public partial class GodotVMFPlugin : EditorPlugin
         AddImportPlugin(_vtfPlugin);
         AddImportPlugin(_vmtPlugin);
 
-        var icon = GD.Load<Texture2D>("res://addons/godotvmf/hammer.png");
+        var icon = GD.Load<Texture2D>("res://addons/godotvmf/godotvmf_icon.png");
         AddCustomType("VMFNode", "Node3D", GD.Load<Script>("res://addons/godotvmf/src/VMFNode.cs"), icon);
         AddCustomType("VMFEntityNode", "Node3D", GD.Load<Script>("res://addons/godotvmf/src/VMFEntityNode.cs"), icon);
 
