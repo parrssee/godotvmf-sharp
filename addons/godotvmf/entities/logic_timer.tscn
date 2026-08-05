@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://b8k3n7q2wxr4t"]
+
+[ext_resource type="Script" path="res://addons/godotvmf/entities/logic_timer.cs" id="1_lt8mq"]
+
+[node name="LogicTimer" type="Node3D"]
+script = ExtResource("1_lt8mq")
