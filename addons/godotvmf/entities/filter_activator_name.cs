@@ -14,6 +14,7 @@ public partial class filter_activator_name : filter_entity
         if (targetEntity == null) return false;
 
         string targetName = targetEntity.Entity.GetString("targetname");
-        return IsInverted ? targetName != FilterName : targetName == FilterName;
+        bool matches = NamesMatch(FilterName, targetName);
+        return IsInverted ? !matches : matches;
     }
 }

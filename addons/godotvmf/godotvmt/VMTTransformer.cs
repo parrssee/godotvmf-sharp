@@ -39,6 +39,7 @@ public class VMTTransformer
             { "nextpass",               Nextpass },
             { "detail",                 Detail },
             { "detailblendmode",        Detailblendmode },
+            { "detailscale",            Detailscale },
             { "surfaceprop",            Surfaceprop },
             { "basetexturetransform",   Basetexturetransform },
             { "basetexturetransform2",  Basetexturetransform2 },
@@ -46,6 +47,11 @@ public class VMTTransformer
             { "vertexcolor",            Vertexcolor },
             { "envmap",                 Envmap },
             { "envmaptint",             Envmaptint },
+            { "envmapmask",             Envmapmask },
+            { "color",                  VmtColor },
+            { "color2",                 VmtColor2 },
+            { "additive",               Additive },
+            { "ignorez",                Ignorez },
         };
     }
 
@@ -201,6 +207,22 @@ public class VMTTransformer
         _ => BaseMaterial3D.BlendModeEnum.Mix,
     };
 
+    /// <summary>
+    /// Maps to a UV scale multiplier on the detail layer's texcoord, Source default 4.0. Sibling
+    /// keys detailblendfactor, envmapcontrast, envmapsaturation and normalmapalphaenvmapmask have
+    /// no BaseMaterial3D equivalent and stay unimplemented without a custom shader. Same for
+    /// envmaplightscale (not a real lightmappedgeneric parameter in either local Source SDK tree)
+    /// and bumptransform (BaseMaterial3D has no UV-transform channel for normal_texture separate
+    /// from uv1_scale/offset, which basetexturetransform already claims — aliasing them would
+    /// clobber whichever key applies last rather than approximate the real per-map behavior).
+    /// </summary>
+    private static void Detailscale(Material material, Variant value)
+    {
+        if (material is not BaseMaterial3D bm) return;
+        float scale = value.AsSingle();
+        bm.Set("uv2_scale", new Vector3(scale, scale, 1f));
+    }
+
     private static void Surfaceprop(Material material, Variant value)
         => material.SetMeta("surfaceprop", value);
 
@@ -237,6 +259,11 @@ public class VMTTransformer
     private static readonly Regex Bracket3Regex = new(
         @"\[\s*([-\d\.e]+)\s+([-\d\.e]+)\s+([-\d\.e]+)\s*\]", RegexOptions.Compiled);
 
+    // Matches the legacy 0-255 curly-brace vector syntax (e.g. "{ 200 200 200 }"), also left as a
+    // raw string by VDFParser for the same reason as the bracket syntax above.
+    private static readonly Regex Curly3Regex = new(
+        @"\{\s*([-\d\.e]+)\s+([-\d\.e]+)\s+([-\d\.e]+)\s*\}", RegexOptions.Compiled);
+
     private static void Envmaptint(Material material, Variant value)
     {
         if (material is not BaseMaterial3D bm) return;
@@ -252,12 +279,87 @@ public class VMTTransformer
 
     private static float Bracket3TintMagnitude(string raw)
     {
-        var m = Bracket3Regex.Match(raw);
-        if (!m.Success) return 1.0f;
-        float x = float.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
-        float y = float.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
-        float z = float.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture);
-        return (x + y + z) / 3f;
+        var c = ParseVmtColor(Variant.From(raw));
+        return (c.R + c.G + c.B) / 3f;
+    }
+
+    /// <summary>
+    /// Shared color parser for VMT vector keyvalues ($color, $color2, $envmaptint). Handles both
+    /// structurally-parsed Vector3/Color values from VDFParser and the raw-string bracket ("[ .8 .8
+    /// .8 ]", 0-1 floats) and curly ("{ 200 200 200 }", 0-255 ints) forms it leaves untouched.
+    /// </summary>
+    private static Color ParseVmtColor(Variant value)
+    {
+        switch (value.VariantType)
+        {
+            case Variant.Type.Vector3:
+                var v = value.AsVector3();
+                return new Color(v.X, v.Y, v.Z);
+            case Variant.Type.Color:
+                return value.AsColor();
+            case Variant.Type.String:
+                string raw = value.AsString();
+                var bracket = Bracket3Regex.Match(raw);
+                if (bracket.Success)
+                {
+                    return new Color(
+                        float.Parse(bracket.Groups[1].Value, CultureInfo.InvariantCulture),
+                        float.Parse(bracket.Groups[2].Value, CultureInfo.InvariantCulture),
+                        float.Parse(bracket.Groups[3].Value, CultureInfo.InvariantCulture));
+                }
+                var curly = Curly3Regex.Match(raw);
+                if (curly.Success)
+                {
+                    return new Color(
+                        float.Parse(curly.Groups[1].Value, CultureInfo.InvariantCulture) / 255f,
+                        float.Parse(curly.Groups[2].Value, CultureInfo.InvariantCulture) / 255f,
+                        float.Parse(curly.Groups[3].Value, CultureInfo.InvariantCulture) / 255f);
+                }
+                return Colors.White;
+            default:
+                return Colors.White;
+        }
+    }
+
+    // Stock per-pixel reflection mask (lightmappedgeneric_dx9.cpp), distinct from the non-stock
+    // convenience key "metalnesstexture". Only sets the texture slot, deliberately not also forcing
+    // Metallic=1.0, so it composes with whichever of Envmap/Envmaptint last set the scalar instead of
+    // introducing a second order-dependent clobber of its own.
+    private static void Envmapmask(Material material, Variant value)
+        => material.Set("metallic_texture", Variant.From(VTFLoader.GetTexture(value.AsString())));
+
+    /// <summary>
+    /// Universal shader param (BaseShader.cpp s_StandardParams), used to tint reused textures.
+    /// Multiplies into AlbedoColor.R/G/B only, preserving whatever $alpha already set on .A since
+    /// VMT keyvalue order isn't guaranteed.
+    /// </summary>
+    private static void VmtColor(Material material, Variant value)
+    {
+        if (material is not BaseMaterial3D bm) return;
+        var tint = ParseVmtColor(value);
+        var c = bm.AlbedoColor;
+        c.R = tint.R;
+        c.G = tint.G;
+        c.B = tint.B;
+        bm.AlbedoColor = c;
+    }
+
+    // No BaseMaterial3D equivalent (no AlbedoColor2) - only meaningful on
+    // WorldVertexTransitionMaterial's blend shader, which exposes "albedo_color2" generically.
+    private static void VmtColor2(Material material, Variant value)
+        => material.Set("albedo_color2", ParseVmtColor(value));
+
+    private static void Additive(Material material, Variant value)
+    {
+        if (material is not BaseMaterial3D bm) return;
+        bm.BlendMode = value.AsInt32() == 1
+            ? BaseMaterial3D.BlendModeEnum.Add
+            : BaseMaterial3D.BlendModeEnum.Mix;
+    }
+
+    private static void Ignorez(Material material, Variant value)
+    {
+        if (material is BaseMaterial3D bm) bm.NoDepthTest = value.AsInt32() == 1;
     }
 
     private static void Blendmodulatetexture(Material material, Variant value)

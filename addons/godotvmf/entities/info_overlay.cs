@@ -45,8 +45,6 @@ public partial class info_overlay : VMFEntityNode
 
         var baseMaterial = material as BaseMaterial3D;
 
-        GD.Print(BasisU, BasisV, BasisNormal);
-
         decal.TextureAlbedo = baseMaterial?.AlbedoTexture;
         decal.TextureNormal = baseMaterial?.NormalTexture;
 

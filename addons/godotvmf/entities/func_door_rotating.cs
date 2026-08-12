@@ -47,11 +47,41 @@ public partial class func_door_rotating : VMFEntityNode
         Toggle();
     }
 
+    /// <summary>
+    /// Mirrors CBaseDoor::DoorTouch: player only, bails on locked.
+    /// </summary>
+    private void OnAreaBodyEntered(Node3D body)
+    {
+        if (!(Aliases.TryGetValue("!player", out var player) && player == body)) return;
+        if (_isLocked)
+        {
+            TriggerOutput("OnLockedUse");
+            return;
+        }
+        Open();
+        ScheduleAutoClose();
+    }
+
+    /// <summary>
+    /// Auto-returns the door "wait" seconds after opening, wait -1 disables it. Needed for a
+    /// touch-only door with no other close path.
+    /// </summary>
+    private async void ScheduleAutoClose()
+    {
+        float wait = Entity.GetFloat("wait", 3f);
+        if (wait < 0f) return;
+        await ToSignal(GetTree().CreateTimer(wait), SceneTreeTimer.SignalName.Timeout);
+        Close();
+    }
+
     public override void EntityReady()
     {
         _initialRotationState = Rotation;
         _isLocked = HasFlag(FLAG_STARTS_LOCKED);
         PrecacheSounds();
+
+        if (HasFlag(FLAG_TOUCH_OPENS))
+            GetNode<Area3D>("area").BodyEntered += OnAreaBodyEntered;
     }
 
     public override void EntitySetup(VMFEntity entity)
@@ -65,6 +95,11 @@ public partial class func_door_rotating : VMFEntityNode
 
         GetNode<MeshInstance3D>("body/mesh").Mesh = mesh;
         GetNode<CollisionShape3D>("body/collision").Shape = mesh.CreateConvexShape();
+
+        if (HasFlag(FLAG_TOUCH_OPENS))
+            GetNode<CollisionShape3D>("area/collision").Shape = mesh.CreateConvexShape();
+        else
+            GetNode("area").QueueFree();
     }
 
     private Vector3 GetTargetRotation(float progress)

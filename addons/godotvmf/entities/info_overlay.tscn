@@ -1,11 +1,11 @@
-[gd_scene load_steps=2 format=3 uid="uid://cjy41gyowie1n"]
+[gd_scene format=3 uid="uid://cjy41gyowie1n"]
 
-[ext_resource type="Script" uid="uid://d3hjictjpc6km" path="res://addons/godotvmf/entities/info_overlay.cs" id="1_ahhqv"]
+[ext_resource type="Script" uid="uid://brs3k1kwdufpf" path="res://addons/godotvmf/entities/info_overlay.cs" id="1_ahhqv"]
 
-[node name="InfoOverlay" type="Node3D"]
+[node name="InfoOverlay" type="Node3D" unique_id=1769471999]
 script = ExtResource("1_ahhqv")
 
-[node name="decal" type="Decal" parent="."]
+[node name="decal" type="Decal" parent="." unique_id=964609022]
 size = Vector3(2, 0.1, 2)
 distance_fade_enabled = true
 distance_fade_begin = 8.0

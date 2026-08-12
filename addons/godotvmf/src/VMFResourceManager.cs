@@ -1,5 +1,7 @@
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Godot;
 
 namespace GodotVMF;
@@ -35,6 +37,7 @@ public static class VMFResourceManager
         if (!VMFConfig.Models.Import) return false;
         if (vmfStructure.Entities.Count == 0) return false;
 
+        var modelPaths = new List<string>();
         foreach (var entity in vmfStructure.Entities)
         {
             if (!entity.Data.ContainsKey("model")) continue;
@@ -43,7 +46,20 @@ public static class VMFResourceManager
             string modelPath = entity.Data["model"].AsString().ToLower();
             modelPath = System.IO.Path.GetFileNameWithoutExtension(modelPath);
             if (string.IsNullOrEmpty(modelPath)) continue;
+            if (!modelPaths.Contains(modelPath)) modelPaths.Add(modelPath);
+        }
+        if (modelPaths.Count == 0) return false;
 
+        // Force lazy config singletons to init before fanning out below.
+        _ = VMFConfig.GameinfoPath;
+        _ = VMFConfig.Models.TargetFolder;
+
+        var copyJobs = new ConcurrentBag<
+            (string MdlPath, string VtxPath, string VvdPath, string PhyPath, string TargetPath)>();
+        var referencedMaterials = new ConcurrentBag<string>();
+
+        Parallel.ForEach(modelPaths, modelPath =>
+        {
             string mdlPath = VMFUtils.NormalizePath(VMFConfig.GameinfoPath + "/" + modelPath + ".mdl");
             string vtxPath = VMFUtils.NormalizePath(VMFConfig.GameinfoPath + "/" + modelPath + ".vtx");
             string vtxDx90Path = VMFUtils.NormalizePath(VMFConfig.GameinfoPath + "/" + modelPath + ".dx90.vtx");
@@ -51,27 +67,31 @@ public static class VMFResourceManager
             string phyPath = VMFUtils.NormalizePath(VMFConfig.GameinfoPath + "/" + modelPath + ".phy");
             string targetPath = VMFUtils.NormalizePath(VMFConfig.Models.TargetFolder + "/" + modelPath);
 
-            if (ResourceLoader.Exists(targetPath + ".mdl")) continue;
-            if (!FileAccess.FileExists(mdlPath)) continue;
+            if (ResourceLoader.Exists(targetPath + ".mdl")) return;
+            if (!FileAccess.FileExists(mdlPath)) return;
             if (!FileAccess.FileExists(vtxPath)) vtxPath = vtxDx90Path;
-            if (!FileAccess.FileExists(vtxPath)) continue;
-            if (!FileAccess.FileExists(vvdPath)) continue;
+            if (!FileAccess.FileExists(vtxPath)) return;
+            if (!FileAccess.FileExists(vvdPath)) return;
 
-            var modelMaterials = new MDLReader(mdlPath).GetPossibleMaterialPaths();
-            foreach (var matPath in modelMaterials)
-            {
-                ImportTextures(matPath);
-                ImportMaterial(matPath);
-            }
+            foreach (var matPath in new MDLReader(mdlPath).GetPossibleMaterialPaths())
+                referencedMaterials.Add(matPath);
 
-            DirAccess.MakeDirRecursiveAbsolute(System.IO.Path.GetDirectoryName(targetPath)!);
-            DirAccess.CopyAbsolute(vtxPath, targetPath + ".dx90.vtx");
-            DirAccess.CopyAbsolute(vvdPath, targetPath + ".vvd");
-            if (FileAccess.FileExists(phyPath))
-                DirAccess.CopyAbsolute(phyPath, targetPath + ".phy");
-            DirAccess.CopyAbsolute(mdlPath, targetPath + ".mdl");
+            copyJobs.Add((mdlPath, vtxPath, vvdPath, phyPath, targetPath));
+        });
+
+        ImportMaterialsParallel(referencedMaterials);
+
+        Parallel.ForEach(copyJobs, job =>
+        {
+            DirAccess.MakeDirRecursiveAbsolute(System.IO.Path.GetDirectoryName(job.TargetPath)!);
+            DirAccess.CopyAbsolute(job.VtxPath, job.TargetPath + ".dx90.vtx");
+            DirAccess.CopyAbsolute(job.VvdPath, job.TargetPath + ".vvd");
+            if (FileAccess.FileExists(job.PhyPath))
+                DirAccess.CopyAbsolute(job.PhyPath, job.TargetPath + ".phy");
+            DirAccess.CopyAbsolute(job.MdlPath, job.TargetPath + ".mdl");
             HasImportedResources = true;
-        }
+        });
+
         return HasImportedResources;
     }
 
@@ -119,10 +139,23 @@ public static class VMFResourceManager
         }
 
         if (!isRuntime && GetEditorInterface() != null)
+            ImportMaterialsParallel(list);
+    }
+
+    // Dedupes before parallelizing so no material is imported by two workers at once.
+    private static void ImportMaterialsParallel(IEnumerable<string> materials)
+    {
+        var distinct = new HashSet<string>(materials);
+        if (distinct.Count == 0) return;
+
+        _ = VMFConfig.GameinfoPath;
+        _ = VMFConfig.Materials.TargetFolder;
+
+        Parallel.ForEach(distinct, mat =>
         {
-            foreach (var mat in list) ImportTextures(mat);
-            foreach (var mat in list) ImportMaterial(mat);
-        }
+            ImportTextures(mat);
+            ImportMaterial(mat);
+        });
     }
 
     public static bool ImportTextures(string material)

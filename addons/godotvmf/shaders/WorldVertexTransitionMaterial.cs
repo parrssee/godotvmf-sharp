@@ -21,6 +21,8 @@ public partial class WorldVertexTransitionMaterial : ShaderMaterial
     {
         ["blend_modulate_texture"] = "blend_modulate_texture",
         ["convert_to_srgb"] = "convert_to_srgb",
+        ["albedo_color"] = "albedo_color",
+        ["albedo_color2"] = "albedo_color2",
         ["albedo_texture"] = "albedo_texture",
         ["albedo_texture2"] = "albedo_texture2",
         ["normal_texture"] = "normal_texture",
