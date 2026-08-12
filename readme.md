@@ -1,5 +1,5 @@
 <p align="center">
-<img src="./addons/godotvmf/godotvmf_icon.png" width="10%" />
+<img src="/addons/godotvmf/godotvmf_icon.png" width="10%" />
 </p>
 
 <h2 align="center"> GodotVMF (C# port) </h2>
@@ -20,11 +20,28 @@
 ## What is this?
 This is a full C# rewrite of [H2xDev/GodotVMF](https://github.com/H2xDev/GodotVMF), an importer of [VMF files](https://developer.valvesoftware.com/wiki/VMF_(Valve_Map_Format)) into [Godot Engine](https://godotengine.org/). Every GDScript file in the original addon, its plugin/importer core, and the entity scripts have been ported line-for-line to C#, so the whole plugin can be used from a C#-only Godot project without a GDScript dependency.
 
-On top of the base addon, this fork also bundles the entity catalog that upstream ships separately:
-- All gameplay entities from [H2xDev/GodotVMF-Entities](https://github.com/H2xDev/GodotVMF-Entities)
-- The demo-project entities from [H2xDev/GodotVMF-Project-Template](https://github.com/H2xDev/GodotVMF-Project-Template) (`func_door`, `func_button`, `func_door_rotating`, `func_tracktrain`, `ambient_generic`, `env_fade`, `env_shake`, `env_fog_controller`, `game_text`, `info_particle_system`, `info_player_start`, `path_track`, `point_teleport`, `point_viewcontrol`, `func_brush`, ...)
+On top of the base addon, this fork also bundles the entity catalog that upstream ships separately
+(from [H2xDev/GodotVMF-Entities](https://github.com/H2xDev/GodotVMF-Entities) and
+[H2xDev/GodotVMF-Project-Template](https://github.com/H2xDev/GodotVMF-Project-Template)), plus a
+number of additional entities ported beyond the original catalog, so the addon works with a
+Hammer-built map out of the box instead of requiring entities to be copied in from two extra repos.
+Current entity list (`addons/godotvmf/entities/`):
+- **Brushes**: `func_brush`, `func_button`, `func_detail`, `func_door`, `func_door_rotating`,
+  `func_instance`, `func_occluder`, `func_physbox`, `func_precipitation`, `func_rotating`,
+  `func_tracktrain`
+- **Triggers & filters**: `trigger_multiple`, `trigger_once`, `trigger_push`, `trigger_teleport`,
+  `filter_activator_class`, `filter_activator_name`, `filter_entity`, `filter_multi`
+- **Logic**: `logic_auto`, `logic_case`, `logic_relay`, `logic_timer`, `math_counter`
+- **Props & lighting**: `prop_static`, `prop_dynamic`, `prop_physics`, `prop_studio`,
+  `prop_door_rotating`, `v_light`, `v_light_spot`, `light_environment`
+- **Misc**: `env_fade`, `env_fog_controller`, `env_physexplosion`, `env_shake`, `game_text`,
+  `info_overlay`, `info_particle_system`, `info_player_start`, `path_track`, `point_teleport`,
+  `point_viewcontrol`, `ambient_generic`
 
-so the addon works with a Hammer-built map out of the box, instead of requiring the entities to be copied in from two extra repos.
+Not every entity that exists in a given consuming project is bundled here — `trigger_gravity` and
+`trigger_hurt` are examples of gameplay-specific entities (tied to a particular project's player/damage
+interfaces) that are intentionally left out of this general-purpose fork rather than forced into a
+shared abstraction.
 
 Highly recommended to use [Hammer++](https://ficool2.github.io/HammerPlusPlus-Website/) since it supports precised vertex data.
 
@@ -97,7 +114,10 @@ If you're switching an existing project from the original addon to this port (or
 - Some of imported models may have wrong orientation
     - Use `Additional Rotation` property in the MDL import options
 - Avoid importing a big bunch of models/materials at once it may cause the engine crash or import freeze. There's some issue with threaded import in the engine.
-- The FGD generator from upstream (compiling a FGD from entity source, see [here](https://github.com/H2xDev/GodotVMF/wiki/FGD-Generation)) has not been ported yet, since it depended on parsing GDScript source directly.
+- The FGD generator from upstream (compiling a FGD from entity source, see the
+  [FGD Generation wiki page](https://github.com/H2xDev/GodotVMF/wiki/FGD-Generation)) has not been
+  ported yet — upstream's version reflects `@entity`/`@exposed`/`@appearance` GDScript annotations,
+  which has no direct equivalent over this fork's C# entity classes yet.
 
 ## Legality of use
 If you would like to use the Source Engine SDK or other Valve Developer Tools for commercial use, please contact Valve at sourceengine@valvesoftware.com. There shouldn’t be any issues if you’re using it for non-commercial projects.  

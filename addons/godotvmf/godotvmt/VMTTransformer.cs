@@ -48,6 +48,7 @@ public class VMTTransformer
             { "envmap",                 Envmap },
             { "envmaptint",             Envmaptint },
             { "envmapmask",             Envmapmask },
+            { "alpha",                  Alpha },
             { "color",                  VmtColor },
             { "color2",                 VmtColor2 },
             { "additive",               Additive },
@@ -221,6 +222,19 @@ public class VMTTransformer
         if (material is not BaseMaterial3D bm) return;
         float scale = value.AsSingle();
         bm.Set("uv2_scale", new Vector3(scale, scale, 1f));
+    }
+
+    /// <summary>
+    /// Plain constant alpha multiplier on the albedo color. Matches real Source: $alpha alone does
+    /// not imply blending, so Transparency is intentionally left untouched here — that's the job
+    /// of the separately-implemented translucent/alphatest keys.
+    /// </summary>
+    private static void Alpha(Material material, Variant value)
+    {
+        if (material is not BaseMaterial3D bm) return;
+        var c = bm.AlbedoColor;
+        c.A = Mathf.Clamp(value.AsSingle(), 0f, 1f);
+        bm.AlbedoColor = c;
     }
 
     private static void Surfaceprop(Material material, Variant value)

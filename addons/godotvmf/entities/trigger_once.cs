@@ -21,10 +21,24 @@ public partial class trigger_once : VMFEntityNode
         GetNode<Area3D>("area").BodyEntered += OnBodyEntered;
     }
 
+    /// <summary>
+    /// A configured filter is authoritative on its own; otherwise falls back to the original
+    /// unconditional-player-pass behavior (no activator-type spawnflag gate) since real map
+    /// content here relies on that when no filtername is set.
+    /// </summary>
+    public filter_entity? GetFilterEntity() => GetTarget(Entity.GetString("filtername")) as filter_entity;
+
+    private bool PassesTriggerFilters(Node3D body)
+    {
+        var filter = GetFilterEntity();
+        if (filter != null) return filter.IsPassed(body);
+        return Aliases.TryGetValue("!player", out var player) && player == body;
+    }
+
     private void OnBodyEntered(Node3D body)
     {
         if (!Enabled) return;
-        if (Aliases.TryGetValue("!player", out var player) && player == body)
+        if (PassesTriggerFilters(body))
         {
             GD.Print("Triggered by player");
             TriggerOutput("OnTrigger");

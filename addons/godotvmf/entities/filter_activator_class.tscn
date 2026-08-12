@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://c40x8g8y5j2wn"]
+
+[ext_resource type="Script" path="res://addons/godotvmf/entities/filter_activator_class.cs" id="1_qk8m2"]
+
+[node name="FilterActivatorClass" type="Node3D"]
+script = ExtResource("1_qk8m2")

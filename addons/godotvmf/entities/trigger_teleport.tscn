@@ -1,0 +1,10 @@
+[gd_scene format=3 uid="uid://ic8gqosh2ycj"]
+
+[ext_resource type="Script" path="res://addons/godotvmf/entities/trigger_teleport.cs" id="1_tt001"]
+
+[node name="TriggerTeleport" type="Node3D"]
+script = ExtResource("1_tt001")
+
+[node name="area" type="Area3D" parent="."]
+
+[node name="collision" type="CollisionShape3D" parent="area"]

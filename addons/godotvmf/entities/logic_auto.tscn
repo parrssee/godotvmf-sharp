@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://dj13iwgj6ollt"]
+
+[ext_resource type="Script" path="res://addons/godotvmf/entities/logic_auto.cs" id="1_ggw54"]
+
+[node name="LogicAuto" type="Node3D"]
+script = ExtResource("1_ggw54")
