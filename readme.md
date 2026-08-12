@@ -1,5 +1,5 @@
 <p align="center">
-<img src="https://github.com/user-attachments/assets/e1959708-fc5a-4245-aed4-5b7f3044aada" width="10%" />
+<img src="./addons/godotvmf/godotvmf_icon.png" width="10%" />
 </p>
 
 <h2 align="center"> GodotVMF (C# port) </h2>
